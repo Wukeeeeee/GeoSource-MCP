@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geosource-mcp"
-version = "0.1.1"
+version = "0.3.0"
 description = "A Model Context Protocol (MCP) server for discovering 11,147+ global GIS services, spatial layers, and open endpoints."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -46,3 +46,9 @@ dev = [
 
 [project.scripts]
 geosource-mcp = "server:main"
+
+[tool.setuptools]
+py-modules = ["server", "datav_provider", "url_acquisition"]
+
+[tool.setuptools.data-files]
+"share/geosource" = ["gis_services.db"]

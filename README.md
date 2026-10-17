@@ -72,6 +72,12 @@ catalog spans **319 countries/regions** across **102 categories**.
 | `query_gis_sql` | `query` | Executes safe, read-only `SELECT` queries against the SQLite database (capped at 100 rows). |
 | `probe_service_api` | `service_id`, `url`, `timeout` | **Live-probes** an entry and auto-detects its open-data platform (CKAN / DKAN / ArcGIS Hub / Socrata), returning the working JSON API entry. Use before recommending an unverified portal. |
 | `update_service_status` | `service_id`, `new_url`, `status`, `notes` | Updates service availability, URLs, or notes with validated status enums. |
+| `resolve_admin_region` | `region` | Resolves a Chinese name/adcode through DataV; returns candidates for ambiguous names. |
+| `fetch_admin_boundary` | `region`, `output_dir`, `include_children`, `target_crs` | Downloads DataV GeoJSON and a provenance manifest, returning paths instead of inline geometry. |
+| `inspect_data_url` | `url` | Inspects a public URL by content/protocol; lists layers or candidate links and explicitly hands webpages to client browser tools. |
+| `fetch_data` | `url`, `output_dir`, `where`, `bbox`, `fields`, `max_features` | Unified acquisition of GeoJSON, common data files and ArcGIS FeatureServer layers, with provenance and explicit subset flags. |
+
+Administrative-boundary acquisition and the portable agent skill are documented in [docs/data-acquisition.md](docs/data-acquisition.md). Catalog discovery alone does not download a dataset.
 
 ### Verification Scripts
 
@@ -351,6 +357,28 @@ In your IDE's MCP settings, add a new stdio server:
 | `query_gis_sql` | `query` | 对 SQLite 数据库执行只读 `SELECT` SQL 查询（内置上限 100 行保护）。 |
 | `probe_service_api` | `service_id`, `url`, `timeout` | **实时探测**条目是否真的可访问，并自动识别底层平台（CKAN / DKAN / ArcGIS Hub / Socrata），返回真正能调用的 JSON 接口地址。推荐未验证的门户前先调用它，避免给出死链。 |
 | `update_service_status` | `service_id`, `new_url`, `status`, `notes` | 经枚举校验后更新服务的可用状态、新 URL 或备注信息。 |
+| `resolve_admin_region` | `region` | 通过 DataV 索引匹配中国行政区名称或代码；重名返回候选项，不自动选取。 |
+| `fetch_admin_boundary` | `region`, `output_dir`, `include_children`, `target_crs` | 真正下载 DataV 边界，返回 GeoJSON 路径和来源记录，不把几何正文塞进上下文。 |
+| `inspect_data_url` | `url` | 统一检查公开网址，识别文件、图层服务或网页；网页返回候选链接和浏览器交接指引。 |
+| `fetch_data` | `url`, `output_dir`, `where`, `bbox`, `fields`, `max_features` | 通用获取 GeoJSON、常见数据文件和 FeatureServer 要素；记录来源并明确是否仅获取子集。 |
+
+### 统一网址入口（0.3.0）
+
+给出公开数据网址，先用 `inspect_data_url` 判断内容，再用 `fetch_data` 获取。按格式和协议处理，不要求为每个网站编写 Python。支持 GeoJSON、ZIP/GPKG/TIFF/CSV/KML/KMZ 文件链接，以及 ArcGIS FeatureServer 具体图层。文件类型仅做基础检查；不会自动解压或认证数据集内容。
+
+普通网页返回 `browser_required` 和候选下载链接，交给客户端已有的浏览器工具探索后，将实际数据网址交回 GeoSource。本服务没有内置浏览器控制；网页交接不代表浏览器已经执行或文件已经获取。
+
+GeoJSON/FeatureServer 默认最多保存 1000 个要素，可设置至 10000；数量受限时明确返回 `truncated=true`。FeatureServer 支持条件、WGS84 范围和字段筛选，并检查分批返回的 ID；二进制/CSV 文件整体下载，单个响应/输出上限 30 MiB。通用入口保留文件坐标，只有 FeatureServer 明确请求 `outSR=4326`。详细流程见 [数据获取说明](docs/data-acquisition.md)。
+
+### 数据获取：说明文档与真正执行的区别（0.2.0）
+
+Skill 是调用说明；MCP 工具执行本机 Python 代码，通过 HTTPS 请求 DataV 公开端点并写入本地文件。这不是模型临时生成脚本，也不是模拟浏览器抓取网页。目录检索只返回线索，不代表数据已下载。
+
+示例：调用 `fetch_admin_boundary(region="440100", include_children=true)` 获取广州各区边界；只有 `status="success"` 才表示下载成功。结果包含文件路径、原始网址、时间、SHA256 和坐标处理记录，并写入同名 `.provenance.json` 文件。
+
+默认输出到 `~/.local/share/geosource/downloads`，可用 `output_dir` 或环境变量 `GEOSOURCE_OUTPUT_DIR` 指定目录。默认按 DataV 的 GCJ-02 约定近似转换到 WGS-84；返回结果明确记录来源坐标假设，不能视为测绘精度认证。设 `target_crs="source"` 保留来源坐标，不应直接当成 EPSG:4326 使用。
+
+使用方式、限制和可移植 skill 见 [数据获取说明](docs/data-acquisition.md)。新增工具无需安装 skill 即可通过 MCP 调用；复制 Markdown 本身不会注册工具或加载地图。
 
 ### 数据可信度是怎么做出来的
 
