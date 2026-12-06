@@ -15,7 +15,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 import requests
 
 MAX_BYTES = 30 * 1024 * 1024
-ARCGIS = re.compile(r"/(FeatureServer)(?:/(\d+))?/?$", re.I)
+ARCGIS = re.compile(r"/(FeatureServer|MapServer)(?:/(\d+))?/?$", re.I)
 FILE_TYPES = {".zip": "ZIP", ".gpkg": "GeoPackage", ".tif": "TIFF", ".tiff": "TIFF",
               ".csv": "CSV", ".kml": "KML", ".kmz": "KMZ"}
 SENSITIVE = re.compile(r"token|password|secret|signature|credential|api.?key|^sig$", re.I)
@@ -140,7 +140,7 @@ class _Links(HTMLParser):
                 return
             path = urlsplit(url).path.lower()
             if (Path(path).suffix in {*FILE_TYPES, ".json", ".geojson"}
-                    or re.search(r"/FeatureServer(?:/\d+)?/?$", path, re.I)
+                    or ARCGIS.search(path)
                     or attrs.get("type") in {"application/geo+json", "application/json"}
                     or "download" in attrs):
                 if url not in self.links:
@@ -169,6 +169,12 @@ def _inspect(url):
                     "layers": [{"id": layer["id"], "name": layer.get("name"),
                                 "url": f"{endpoint}/{layer['id']}"} for layer in data.get("layers", [])[:40]],
                     "next_action": "选择具体图层网址，再调用 fetch_data"}, None
+        if match.group(1).lower() == "mapserver":
+            capabilities = {item.strip().lower() for item in str(data.get("capabilities") or "").split(",")}
+            formats = {item.strip().lower() for item in str(data.get("supportedQueryFormats") or "").split(",")}
+            if not data.get("geometryType") or "query" not in capabilities or "geojson" not in formats:
+                return {"status": "unsupported", "kind": "arcgis_layer", "url": endpoint,
+                        "next_action": "请选择明确支持要素 Query 与 GeoJSON 的图层，或使用源站导出"}, None
         return {"status": "ready", "kind": "arcgis_layer", "url": endpoint,
                 "name": data.get("name"), "geometry_type": data.get("geometryType"),
                 "max_record_count": data.get("maxRecordCount"),
@@ -278,7 +284,7 @@ def fetch_url(url, output_dir=None, where="1=1", bbox=None, fields="*", max_feat
         if kind == "arcgis_layer":
             payload, details = _arcgis_fetch(inspected["url"], payload, where, bbox, fields, max_features)
         elif where != "1=1" or bbox is not None or fields != "*":
-            raise ValueError("where/bbox/fields 目前只用于 FeatureServer 图层，文件链接不会自动筛选")
+            raise ValueError("where/bbox/fields 只用于支持查询的 ArcGIS 要素图层，文件链接不会自动筛选")
         if kind == "file":
             content, extension, format_name = payload, inspected["extension"], inspected["format"]
             details.update(validation=inspected["validation"], truncated=False)

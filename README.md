@@ -16,7 +16,7 @@
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10+-brightgreen.svg" alt="Python"></a>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/Catalog-11%2C147%20Services-blue.svg" alt="Services">
-  <img src="https://img.shields.io/badge/Verified-6%2C137%20Active-green.svg" alt="Verified">
+  <img src="https://img.shields.io/badge/Catalog%20snapshot-6%2C137%20previously%20verified-green.svg" alt="Previously verified catalog entries">
   <img src="https://img.shields.io/badge/Layers-56%2C969-purple.svg" alt="Layers">
   <a href="https://mcpservers.org/servers/wukeeeeee/geosource-mcp"><img src="https://mcpservers.org/badge.svg"></a>
   <a href="https://github.com/Wukeeeeee/GeoSource-MCP/actions/workflows/ci.yml"><img src="https://github.com/Wukeeeeee/GeoSource-MCP/actions/workflows/ci.yml/badge.svg" alt="CI Quality Gate"></a>
@@ -26,6 +26,14 @@
 > 🗺️ **交互与检索看板**: 访问 [viewer.html](viewer.html) 即可在纯黑白灰工程风界面中查询 11,147 条空间服务，或切换到「全球态势地图」进行多边形面交互与中国 34 省级行政区无缝下钻。
 
 ---
+
+## First real GIS task | 第一个真实 GIS 任务
+
+From a checkout, in an activated Python 3.10+ virtual environment, run `python -m pip install .` and `python test_client.py --installed` to verify the packaged stdio server can query the bundled catalog. To connect Codex, register the executable with `codex mcp add geosource -- geosource-mcp` (use the absolute executable path in the virtual environment if it will not be on the client's PATH).
+
+用 `fetch_data` [获取 Census 的旧金山县边界](examples/san-francisco/#add-geosource-mcp-for-the-boundary)，再用 QGIS/GDAL 复现[真实数据案例](examples/san-francisco/)。GeoSource 负责目录与数据获取；分析由本地 GIS 软件负责，不需要另配模型 API。目录的验证状态有时间戳，不是当前联通、数据质量或许可保证。
+
+The optional [reproducible-gis](skills/reproducible-gis/SKILL.md) Skill is experimental. To try it in an agent workspace, copy its whole folder to `.agents/skills/reproducible-gis` for Codex or `.claude/skills/reproducible-gis` for Claude Code. From this checkout, you can also run `npx skills add . --skill reproducible-gis`. Ask the agent to apply it to your task and show independent checks. See the [validation and comparison limits](docs/gis-agent-validation.md).
 
 <a name="english"></a>
 ## 🌐 English
@@ -40,7 +48,7 @@ When developers build maps, spatial analysis pipelines, or GIS crawlers using AI
 - **Interactive Global Map & Explorer**: Browse services visually via [viewer.html](viewer.html) with dark brutalist monochrome aesthetics, boundary polygon highlighting, One-China compliant provincial drilldown, and one-click URL copying.
 - **Low-Overhead Retrieval**: Fetches only matching records (typically 200 ~ 500 tokens per search) on demand, avoiding the cost and latency of loading megabytes of raw files into prompts.
 - **Transparent Verification**: Tracks explicit availability statuses, each backed by a recorded method in `verify_method`:
-  - **6,137 Verified Active**: Confirmed accessible. 5,122 of them carry protocol-level proof (a WMS that actually returns `WMS_Capabilities`, a STAC API that returns `stac_version`, an ArcGIS REST service document).
+  - **6,137 previously verified**: Accessible in the recorded probes, not guaranteed live today. 5,122 of them carry protocol-level proof (a WMS that returned `WMS_Capabilities`, a STAC API that returned `stac_version`, an ArcGIS REST service document).
   - **4,956 Pending / Unverified**: Cataloged entries whose portal is reachable but no anonymous protocol-level endpoint was found (twelve-path battery: GeoServer/CKAN/ArcGIS Hub/REST/GeoNode/Socrata + THREDDS/CSW/ERDDAP/data.json variants); each entry records the probe result in `notes`.
   - **54 Deprecated / Inactive**: Documented legacy services retained for reference.
   - A failed probe never downgrades an entry on its own: a single failure cannot distinguish a dead service from a blocked cross-border route or UA filtering, so the reason is recorded instead.
@@ -75,7 +83,7 @@ catalog spans **319 countries/regions** across **102 categories**.
 | `resolve_admin_region` | `region` | Resolves a Chinese name/adcode through DataV; returns candidates for ambiguous names. |
 | `fetch_admin_boundary` | `region`, `output_dir`, `include_children`, `target_crs` | Downloads DataV GeoJSON and a provenance manifest, returning paths instead of inline geometry. |
 | `inspect_data_url` | `url` | Inspects a public URL by content/protocol; lists layers or candidate links and explicitly hands webpages to client browser tools. |
-| `fetch_data` | `url`, `output_dir`, `where`, `bbox`, `fields`, `max_features` | Unified acquisition of GeoJSON, common data files and ArcGIS FeatureServer layers, with provenance and explicit subset flags. |
+| `fetch_data` | `url`, `output_dir`, `where`, `bbox`, `fields`, `max_features` | Acquire GeoJSON, common data files and queryable ArcGIS FeatureServer/MapServer layers, with provenance and explicit subset flags. |
 
 Administrative-boundary acquisition and the portable agent skill are documented in [docs/data-acquisition.md](docs/data-acquisition.md). Catalog discovery alone does not download a dataset.
 
@@ -326,8 +334,8 @@ In your IDE's MCP settings, add a new stdio server:
 - **集成全球态势地图与属地化下钻**：在 [viewer.html](viewer.html) 内置直角黑白灰工程风交互地图，支持国际版图多边形高亮交互，严格遵循一个中国原则并支持全国 34 省级行政区无缝下钻与服务条目筛选复制。
 - **按需低开销检索**：每次仅检索返回匹配的 3~5 条记录（约 200~500 Tokens），避免将数兆字节的原始表格强行填入上下文窗口。
 - **透明的可用性状态**（每条的验证方式都记录在 `verify_method` 字段，可逐条追溯）：
-  - **已验证**（5,771 条）：经探测确认为可用。其中 4,749 条带**协议级实证**——WMS 真的返回了 `WMS_Capabilities`、STAC 真的返回了 `stac_version`、ArcGIS REST 真的返回了服务文档。
-  - **未验证**（5,245 条）：门户可达但未探到匿名可调用的协议级接口（六条常见路径探测无果），或受跨国网络连通性限制；每条的探测结果都写在 `notes`。
+  - **曾验证**（6,137 条）：历史探测可达，不代表当前可用。其中 5,122 条带**协议级实证**，如 WMS 能力文档、STAC 版本字段、ArcGIS REST 服务元数据。
+  - **未验证**（4,956 条）：未探到可匿名调用的协议级接口，或受网络等因素限制；请查看 `notes` 和 `last_verified`。
   - **已停止**（54 条）：已下线或历史归档服务，保留供查阅追溯。
   - **探测失败不会直接改判为"未验证"**：单次失败无法区分"服务真下线"、"本地到该站的跨境链路被阻断"、"对脚本 UA 返回 403 但浏览器正常"这三种情况，因此只记录失败原因，保留原状态。
 - **双向维护支持**：支持与 Excel 表格双向数据同步，并提供更新接口供 AI 助手汇报失效链接与新地址。
@@ -360,15 +368,15 @@ In your IDE's MCP settings, add a new stdio server:
 | `resolve_admin_region` | `region` | 通过 DataV 索引匹配中国行政区名称或代码；重名返回候选项，不自动选取。 |
 | `fetch_admin_boundary` | `region`, `output_dir`, `include_children`, `target_crs` | 真正下载 DataV 边界，返回 GeoJSON 路径和来源记录，不把几何正文塞进上下文。 |
 | `inspect_data_url` | `url` | 统一检查公开网址，识别文件、图层服务或网页；网页返回候选链接和浏览器交接指引。 |
-| `fetch_data` | `url`, `output_dir`, `where`, `bbox`, `fields`, `max_features` | 通用获取 GeoJSON、常见数据文件和 FeatureServer 要素；记录来源并明确是否仅获取子集。 |
+| `fetch_data` | `url`, `output_dir`, `where`, `bbox`, `fields`, `max_features` | 获取 GeoJSON、常见数据文件及可查询的 ArcGIS FeatureServer/MapServer 要素；记录来源并明确是否仅获取子集。 |
 
 ### 统一网址入口（0.3.0）
 
-给出公开数据网址，先用 `inspect_data_url` 判断内容，再用 `fetch_data` 获取。按格式和协议处理，不要求为每个网站编写 Python。支持 GeoJSON、ZIP/GPKG/TIFF/CSV/KML/KMZ 文件链接，以及 ArcGIS FeatureServer 具体图层。文件类型仅做基础检查；不会自动解压或认证数据集内容。
+给出公开数据网址，先用 `inspect_data_url` 判断内容，再用 `fetch_data` 获取。按格式和协议处理，不要求为每个网站编写 Python。支持 GeoJSON、ZIP/GPKG/TIFF/CSV/KML/KMZ 文件链接，以及可查询并返回 GeoJSON 的 ArcGIS FeatureServer/MapServer 图层。文件类型仅做基础检查；不会自动解压或认证数据集内容。
 
 普通网页返回 `browser_required` 和候选下载链接，交给客户端已有的浏览器工具探索后，将实际数据网址交回 GeoSource。本服务没有内置浏览器控制；网页交接不代表浏览器已经执行或文件已经获取。
 
-GeoJSON/FeatureServer 默认最多保存 1000 个要素，可设置至 10000；数量受限时明确返回 `truncated=true`。FeatureServer 支持条件、WGS84 范围和字段筛选，并检查分批返回的 ID；二进制/CSV 文件整体下载，单个响应/输出上限 30 MiB。通用入口保留文件坐标，只有 FeatureServer 明确请求 `outSR=4326`。详细流程见 [数据获取说明](docs/data-acquisition.md)。
+GeoJSON/ArcGIS 默认最多保存 1000 个要素，可设置至 10000；数量受限时明确返回 `truncated=true`。ArcGIS 图层支持条件、WGS84 范围和字段筛选，并检查分批返回的 ID；二进制/CSV 文件整体下载，单个响应/输出上限 30 MiB。通用入口保留文件坐标，ArcGIS 查询明确请求 `outSR=4326`。详细流程见 [数据获取说明](docs/data-acquisition.md)。
 
 ### 数据获取：说明文档与真正执行的区别（0.2.0）
 

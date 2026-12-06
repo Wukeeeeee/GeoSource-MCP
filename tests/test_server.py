@@ -2,11 +2,12 @@
 Unit and Integration Tests for GeoSource MCP Server
 """
 
-import os
 import json
-import sqlite3
+import shutil
 import pytest
 from datetime import datetime
+
+import server
 
 # Import functions directly from server
 from server import (
@@ -16,8 +17,6 @@ from server import (
     query_gis_sql,
     update_service_status,
     probe_service_api,
-    get_db_connection,
-    VALID_STATUSES
 )
 
 
@@ -118,34 +117,21 @@ def test_probe_service_api_detects_known_portal():
     assert data["api_url"].startswith("https://opendata.dc.gov/api/v3/")
 
 
-def test_update_service_status_validation():
-    """Verify update_service_status validates enum, updates last_verified, and cleans up."""
-    # Backup original state
-    conn = get_db_connection(read_only=False)
-    cur = conn.cursor()
-    cur.execute("SELECT status, notes, last_verified FROM master WHERE service_id = 'DS-0001'")
-    orig = cur.fetchone()
-    orig_status = orig["status"]
-    orig_notes = orig["notes"]
-    orig_lv = orig["last_verified"]
+def test_update_service_status_validation(tmp_path, monkeypatch):
+    """Validate live mutations without writing to the shipped catalog."""
+    catalog = tmp_path / "gis_services.db"
+    shutil.copyfile(server.DB_PATH, catalog)
+    monkeypatch.setattr(server, "DB_PATH", str(catalog))
 
-    try:
-        # Invalid status
-        invalid_res = update_service_status(service_id="DS-0001", status="非法状态")
-        assert "error" in json.loads(invalid_res)
+    invalid_res = update_service_status(service_id="DS-0001", status="非法状态")
+    assert "error" in json.loads(invalid_res)
 
-        # Valid status update with case-insensitivity
-        valid_res = update_service_status(
-            service_id="ds-0001",
-            status="已验证",
-            notes="Automated test check"
-        )
-        result = json.loads(valid_res)
-        assert result.get("success") is True
-        assert result.get("service_id") == "DS-0001"
-        assert result.get("last_verified") == datetime.now().strftime("%Y-%m-%d")
-    finally:
-        # Restore original state
-        cur.execute("UPDATE master SET status = ?, notes = ?, last_verified = ? WHERE service_id = 'DS-0001'", (orig_status, orig_notes, orig_lv))
-        conn.commit()
-        conn.close()
+    valid_res = update_service_status(
+        service_id="ds-0001",
+        status="已验证",
+        notes="Automated test check",
+    )
+    result = json.loads(valid_res)
+    assert result.get("success") is True
+    assert result.get("service_id") == "DS-0001"
+    assert result.get("last_verified") == datetime.now().strftime("%Y-%m-%d")
