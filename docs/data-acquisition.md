@@ -10,8 +10,8 @@
 | --- | --- |
 | GeoJSON FeatureCollection / Feature | 检查基础结构与有限坐标，保存为 FeatureCollection；保持来源坐标，不能仅凭扩展名认证 CRS |
 | ZIP/GPKG/TIFF/CSV/KML/KMZ 文件 | 基础文件签名/内容检查，整体下载；不自动解压、不认证内部数据完整性 |
-| `…/FeatureServer` | 列出最多 40 个图层，要求选择，不擅自选第一个 |
-| `…/FeatureServer/0` | 查询匹配数量与 ID，再分批请求 GeoJSON，验证返回 ID；请求输出 EPSG:4326 |
+| `…/FeatureServer` 或 `…/MapServer` | 列出最多 40 个图层，要求选择，不擅自选第一个 |
+| `…/FeatureServer/0` 或 `…/MapServer/0` | 查询匹配数量与 ID，再分批请求 GeoJSON，验证返回 ID；请求输出 EPSG:4326。MapServer 图层必须声明几何、Query 和 GeoJSON 支持 |
 | 普通网页 | 提取候选下载链接，返回 `browser_required`，由客户端浏览器工具继续探索 |
 | 其他 JSON 或未支持内容 | 返回 `unsupported`，由 AI 查 API 文档或浏览器定位真实数据端点 |
 
@@ -19,7 +19,7 @@
 
 GeoJSON/ArcGIS 默认最多保存 1000 个要素，允许 1–10000。截取时返回 `truncated=true`，不能报告已获取全部数据。通用 GeoJSON 的计数只对应此次源站响应，不证明其背后整个数据集完整；源站若标记 `exceededTransferLimit` 也会报告截断。文件整体下载，响应和输出限 30 MiB。大型数据需缩小范围或使用专用工具。
 
-FeatureServer 的 `bbox=[xmin,ymin,xmax,ymax]` 按 WGS84 解释，`where` 是源站支持的查询条件，`fields` 是逗号分隔字段。对普通文件传这些筛选参数会报错，不会悄悄忽略。端点须支持查询 ID 和 GeoJSON；返回数量/ID 不一致时失败，不保存为成功结果。接口行为参考 [Esri 官方 Query 文档](https://developers.arcgis.com/rest/services-reference/enterprise/query-feature-service-layer/)。
+ArcGIS 图层的 `bbox=[xmin,ymin,xmax,ymax]` 按 WGS84 解释，`where` 是源站支持的查询条件，`fields` 是逗号分隔字段。对普通文件传这些筛选参数会报错，不会悄悄忽略。端点须支持查询 ID 和 GeoJSON；返回数量/ID 不一致时失败，不保存为成功结果。参见 Esri [FeatureServer Query](https://developers.arcgis.com/rest/services-reference/enterprise/query-feature-service-layer/) 与 [MapServer Query](https://developers.arcgis.com/rest/services-reference/enterprise/query-map-service-layer/)。
 
 成功结果包含 `.provenance.json`、SHA256、实际来源 URL、执行方法、时间、筛选条件和截断标记。`browser_required`、`selection_required`、`unsupported` 和 `error` 都不代表下载成功。不会将图层自动注册到 GIS；文件需交给已连接的 GIS 加载工具。
 

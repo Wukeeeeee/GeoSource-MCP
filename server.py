@@ -587,7 +587,7 @@ def fetch_admin_boundary(region: str, output_dir: Optional[str] = None,
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                       idempotentHint=True, openWorldHint=True))
 def inspect_data_url(url: str) -> str:
-    """Inspect a public HTTP(S) URL: GeoJSON, data file, FeatureServer, HTML, or unsupported API.
+    """Inspect a public HTTP(S) URL: GeoJSON, data file, ArcGIS FeatureServer/MapServer, or webpage.
 
     Returns a small summary, candidate download URLs or layers. HTML returns browser_required;
     use an available client browser tool to explore, then pass its discovered URL back here.
@@ -603,7 +603,8 @@ def fetch_data(url: str, output_dir: Optional[str] = None, where: str = "1=1",
                bbox: Optional[List[float]] = None, fields: str = "*", max_features: int = 1000) -> str:
     """Acquire data through one URL entry point, returning a local file and provenance.
 
-    Supports GeoJSON, public ZIP/GPKG/TIFF/CSV/KML/KMZ file links, and FeatureServer/<layerId>.
+    Supports GeoJSON, public ZIP/GPKG/TIFF/CSV/KML/KMZ file links, and queryable ArcGIS
+    FeatureServer/MapServer feature layers that return GeoJSON.
     ArcGIS where/bbox/fields are query filters; bbox=[xmin,ymin,xmax,ymax] in WGS84.
     GeoJSON/ArcGIS default max_features=1000, up to 10000; truncated=true means a subset.
     Binary/CSV files are downloaded whole with basic signature checks only, capped at 30 MiB.

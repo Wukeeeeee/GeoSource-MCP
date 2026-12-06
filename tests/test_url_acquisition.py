@@ -20,21 +20,24 @@ def collection(ids=(1, 2, 3)):
 
 
 @pytest.fixture
-def transport(monkeypatch):
+def transport(monkeypatch, request):
     calls = []
+    layer = getattr(request, "param", LAYER)
     payloads = {
         BASE + "/data.geojson": collection(),
         BASE + "/page": '<html><title>数据</title><a href="/data.geojson">下载</a>'
                         '<a href="javascript:alert(1)">bad</a><a href="http://127.0.0.1/private.json">bad</a></html>',
         BASE + "/unknown": {"items": [1]},
         BASE + "/file.zip": b"PK\x03\x04example",
-        LAYER: {"name": "Example", "maxRecordCount": 2, "objectIdField": "OBJECTID"},
-        LAYER.rsplit("/", 1)[0]: {"layers": [{"id": 0, "name": "Example"}]},
+        layer: {"name": "Example", "maxRecordCount": 2, "objectIdField": "OBJECTID",
+                "geometryType": "esriGeometryPoint", "capabilities": "Map, Query",
+                "supportedQueryFormats": "JSON, geoJSON, PBF"},
+        layer.rsplit("/", 1)[0]: {"layers": [{"id": 0, "name": "Example"}]},
     }
 
     def request(url, params=None):
         calls.append((url, copy.deepcopy(params)))
-        if url == LAYER + "/query":
+        if url == layer + "/query":
             if params.get("returnCountOnly"):
                 value = {"count": 3}
             elif params.get("returnIdsOnly"):
@@ -86,15 +89,19 @@ def test_plain_json_is_not_silently_saved_as_geojson(transport, tmp_path):
     assert not list(tmp_path.iterdir())
 
 
-def test_arcgis_service_requires_layer_selection(transport, tmp_path):
-    result = acquisition.fetch_url(LAYER.rsplit("/", 1)[0], tmp_path)
+@pytest.mark.parametrize("transport", [LAYER, LAYER.replace("FeatureServer", "MapServer")], indirect=True)
+def test_arcgis_service_requires_layer_selection(transport, tmp_path, request):
+    layer = next(url for url in transport[1] if url.endswith("/0"))
+    result = acquisition.fetch_url(layer.rsplit("/", 1)[0], tmp_path)
     assert result["status"] == "selection_required"
-    assert result["layers"][0]["url"] == LAYER
+    assert result["layers"][0]["url"] == layer
     assert not list(tmp_path.iterdir())
 
 
+@pytest.mark.parametrize("transport", [LAYER, LAYER.replace("FeatureServer", "MapServer")], indirect=True)
 def test_arcgis_batches_ids_and_applies_filters(transport, tmp_path):
-    result = acquisition.fetch_url(LAYER, tmp_path, where="POP > 10",
+    layer = next(url for url in transport[1] if url.endswith("/0"))
+    result = acquisition.fetch_url(layer, tmp_path, where="POP > 10",
                                    bbox=[113, 22, 114, 24], fields="POP", max_features=3)
     assert result["status"] == "success"
     assert result["feature_count"] == 3 and result["truncated"] is False
@@ -102,6 +109,17 @@ def test_arcgis_batches_ids_and_applies_filters(transport, tmp_path):
     assert [page["objectIds"] for page in pages] == ["1,2", "3"]
     assert all(page["outSR"] == "4326" and page["inSR"] == "4326" for page in pages)
     assert pages[0]["where"] == "POP > 10" and pages[0]["outFields"] == "POP,OBJECTID"
+
+
+@pytest.mark.parametrize("transport", [LAYER.replace("FeatureServer", "MapServer")], indirect=True)
+@pytest.mark.parametrize("missing_capability", ["geometryType", "capabilities", "supportedQueryFormats"])
+def test_mapserver_rejects_non_queryable_or_non_geojson_layers(transport, tmp_path, missing_capability):
+    calls, fixtures = transport
+    layer = LAYER.replace("FeatureServer", "MapServer")
+    fixtures[layer].pop(missing_capability)
+    assert acquisition.fetch_url(layer, tmp_path)["status"] == "unsupported"
+    assert calls == [(layer, {"f": "json"})]
+    assert not list(tmp_path.iterdir())
 
 
 def test_arcgis_limit_is_explicit(transport, tmp_path):
